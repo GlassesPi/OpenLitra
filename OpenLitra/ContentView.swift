@@ -99,9 +99,9 @@ struct ContentView: View {
             HStack(spacing: 18) {
                 HomeTubeSlider(
                     title: "Brightness",
-                    valueText: "\(state.brightness) lm",
                     systemImage: "sun.max.fill",
                     style: .brightness,
+                    valueText: { "\(Int($0.rounded())) lm" },
                     value: Binding(
                         get: { Double(state.brightness) },
                         set: { controller.setBrightness(UInt16($0.rounded())) }
@@ -113,9 +113,9 @@ struct ContentView: View {
 
                 HomeTubeSlider(
                     title: "Colour Temperature",
-                    valueText: "\(state.colorTemperature) K",
                     systemImage: "thermometer.medium",
                     style: .temperature,
+                    valueText: { "\(Int($0.rounded())) K" },
                     value: Binding(
                         get: { Double(state.colorTemperature) },
                         set: { controller.setColorTemperature(UInt16($0.rounded())) }
@@ -192,12 +192,17 @@ private enum TubeSliderStyle {
 
 private struct HomeTubeSlider: View {
     let title: String
-    let valueText: String
     let systemImage: String
     let style: TubeSliderStyle
+    let valueText: (Double) -> String
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
+
+    @State private var dragValue: Double?
+    @State private var lastCommandTime = Date.distantPast
+
+    private let commandInterval: TimeInterval = 1.0 / 20.0
 
     var body: some View {
         GeometryReader { geometry in
@@ -242,7 +247,7 @@ private struct HomeTubeSlider: View {
                         .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                    Text(valueText)
+                    Text(valueText(displayValue))
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -259,12 +264,15 @@ private struct HomeTubeSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { gesture in
-                        setValue(at: gesture.location.y, height: geometry.size.height)
+                        updateDrag(at: gesture.location.y, height: geometry.size.height)
+                    }
+                    .onEnded { gesture in
+                        finishDrag(at: gesture.location.y, height: geometry.size.height)
                     }
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
-            .accessibilityValue(valueText)
+            .accessibilityValue(valueText(displayValue))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment:
@@ -278,17 +286,51 @@ private struct HomeTubeSlider: View {
         }
     }
 
-    private var normalizedValue: Double {
-        guard range.upperBound > range.lowerBound else { return 0 }
-        return min(max((value - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    private var displayValue: Double {
+        dragValue ?? value
     }
 
-    private func setValue(at yPosition: CGFloat, height: CGFloat) {
-        guard height > 0 else { return }
+    private var normalizedValue: Double {
+        guard range.upperBound > range.lowerBound else { return 0 }
+        return min(max((displayValue - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    }
+
+    private func continuousValue(at yPosition: CGFloat, height: CGFloat) -> Double? {
+        guard height > 0 else { return nil }
         let progress = min(max(1 - Double(yPosition / height), 0), 1)
-        let rawValue = range.lowerBound + progress * (range.upperBound - range.lowerBound)
-        let steppedValue = (rawValue / step).rounded() * step
-        value = min(max(steppedValue, range.lowerBound), range.upperBound)
+        return range.lowerBound + progress * (range.upperBound - range.lowerBound)
+    }
+
+    private func steppedValue(_ rawValue: Double) -> Double {
+        let stepsFromMinimum = ((rawValue - range.lowerBound) / step).rounded()
+        let result = range.lowerBound + stepsFromMinimum * step
+        return min(max(result, range.lowerBound), range.upperBound)
+    }
+
+    private func updateDrag(at yPosition: CGFloat, height: CGFloat) {
+        guard let rawValue = continuousValue(at: yPosition, height: height) else { return }
+        dragValue = rawValue
+
+        let now = Date()
+        guard now.timeIntervalSince(lastCommandTime) >= commandInterval else { return }
+        lastCommandTime = now
+        value = steppedValue(rawValue)
+    }
+
+    private func finishDrag(at yPosition: CGFloat, height: CGFloat) {
+        guard let rawValue = continuousValue(at: yPosition, height: height) else {
+            dragValue = nil
+            return
+        }
+
+        let finalValue = steppedValue(rawValue)
+        value = finalValue
+        dragValue = finalValue
+        lastCommandTime = .distantPast
+
+        DispatchQueue.main.async {
+            dragValue = nil
+        }
     }
 }
 
