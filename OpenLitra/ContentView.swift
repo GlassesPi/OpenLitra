@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 struct ContentView: View {
     @StateObject private var controller = LitraController()
@@ -6,7 +9,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                HomeBackdrop(isActive: controller.lightState?.isPoweredOn == true)
+                LiquidBackdrop()
                     .ignoresSafeArea()
 
                 ScrollView {
@@ -48,7 +51,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func accessoryCard(for state: LitraState) -> some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 22) {
             HStack(spacing: 16) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 17, style: .continuous)
@@ -93,41 +96,38 @@ struct ContentView: View {
 
             Divider()
 
-            NativeControlSlider(
-                title: "Brightness",
-                valueText: "\(state.brightness) lm",
-                systemImage: "sun.max.fill",
-                minimumImage: "sun.min",
-                maximumImage: "sun.max.fill",
-                tint: .yellow,
-                value: Binding(
-                    get: { Double(state.brightness) },
-                    set: { controller.setBrightness(UInt16($0.rounded())) }
-                ),
-                range: Double(state.brightnessRange.lowerBound)...Double(state.brightnessRange.upperBound),
-                step: Double(max(state.brightnessStep, 1))
-            )
+            HStack(spacing: 18) {
+                HomeTubeSlider(
+                    title: "Brightness",
+                    valueText: "\(state.brightness) lm",
+                    systemImage: "sun.max.fill",
+                    style: .brightness,
+                    value: Binding(
+                        get: { Double(state.brightness) },
+                        set: { controller.setBrightness(UInt16($0.rounded())) }
+                    ),
+                    range: Double(state.brightnessRange.lowerBound)...Double(state.brightnessRange.upperBound),
+                    step: Double(max(state.brightnessStep, 1))
+                )
 
-            Divider()
-
-            NativeControlSlider(
-                title: "Colour Temperature",
-                valueText: "\(state.colorTemperature) K",
-                systemImage: "thermometer.medium",
-                minimumImage: "sunset.fill",
-                maximumImage: "snowflake",
-                tint: temperatureTint(for: state.colorTemperature),
-                value: Binding(
-                    get: { Double(state.colorTemperature) },
-                    set: { controller.setColorTemperature(UInt16($0.rounded())) }
-                ),
-                range: Double(state.colorTemperatureRange.lowerBound)...Double(state.colorTemperatureRange.upperBound),
-                step: Double(max(state.colorTemperatureStep, 1))
-            )
+                HomeTubeSlider(
+                    title: "Colour Temperature",
+                    valueText: "\(state.colorTemperature) K",
+                    systemImage: "thermometer.medium",
+                    style: .temperature,
+                    value: Binding(
+                        get: { Double(state.colorTemperature) },
+                        set: { controller.setColorTemperature(UInt16($0.rounded())) }
+                    ),
+                    range: Double(state.colorTemperatureRange.lowerBound)...Double(state.colorTemperatureRange.upperBound),
+                    step: Double(max(state.colorTemperatureStep, 1))
+                )
+            }
+            .frame(height: 270)
         }
         .padding(26)
         .frame(maxWidth: .infinity)
-        .homeGlass(tint: state.isPoweredOn ? .yellow.opacity(0.08) : nil, cornerRadius: 32)
+        .homeGlass(cornerRadius: 32)
         .disabled(!controller.isConnected)
         .animation(.smooth(duration: 0.3), value: state.isPoweredOn)
     }
@@ -180,83 +180,143 @@ struct ContentView: View {
         .padding(18)
         .homeGlass(kind: .clear, cornerRadius: 22)
     }
-
-    private func temperatureTint(for kelvin: UInt16) -> Color {
-        let minimum = 2_700.0
-        let maximum = 6_500.0
-        let progress = min(max((Double(kelvin) - minimum) / (maximum - minimum), 0), 1)
-        return Color(hue: 0.09 + progress * 0.50, saturation: 0.72, brightness: 1)
-    }
 }
 
-private struct NativeControlSlider: View {
+private enum TubeSliderStyle {
+    case brightness
+    case temperature
+}
+
+private struct HomeTubeSlider: View {
     let title: String
     let valueText: String
     let systemImage: String
-    let minimumImage: String
-    let maximumImage: String
-    let tint: Color
+    let style: TubeSliderStyle
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LabeledContent {
-                Text(valueText)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-            } label: {
-                Label(title, systemImage: systemImage)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
+        GeometryReader { geometry in
+            let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
+            let progress = normalizedValue
+
+            ZStack {
+                shape
+                    .fill(.clear)
+                    .homeGlass(kind: .clear, cornerRadius: 34)
+
+                if style == .brightness {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        Rectangle()
+                            .fill(Color.yellow.gradient)
+                            .frame(height: geometry.size.height * progress)
+                    }
+                    .clipShape(shape)
+                } else {
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color(red: 0.55, green: 0.72, blue: 1.0), location: 0),
+                            .init(color: Color(red: 0.91, green: 0.94, blue: 1.0), location: 0.46),
+                            .init(color: Color(red: 1.0, green: 0.77, blue: 0.48), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .clipShape(shape)
+
+                    Capsule()
+                        .fill(.white.opacity(0.92))
+                        .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
+                        .frame(height: 7)
+                        .padding(.horizontal, 12)
+                        .offset(y: (0.5 - progress) * max(geometry.size.height - 28, 0))
+                }
+
+                VStack(spacing: 5) {
+                    Text(title)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                    Text(valueText)
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+
+                    Spacer(minLength: 8)
+
+                    Image(systemName: systemImage)
+                        .font(.title2.weight(.semibold))
+                }
+                .foregroundStyle(style == .brightness && progress > 0.72 ? .black.opacity(0.78) : .primary)
+                .padding(.vertical, 20)
             }
-
-            Slider(
-                value: $value,
-                in: range,
-                step: step,
-                minimumValueLabel: Image(systemName: minimumImage),
-                maximumValueLabel: Image(systemName: maximumImage)
-            ) {
-                Text(title)
-            }
-            .tint(tint)
-            .controlSize(.large)
-        }
-    }
-}
-
-private struct HomeBackdrop: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let isActive: Bool
-
-    var body: some View {
-        ZStack {
-            colorScheme == .dark ? Color.black : Color.white
-
-            Circle()
-                .fill(Color.cyan.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                .frame(width: 500, height: 500)
-                .blur(radius: 105)
-                .offset(x: -230, y: -270)
-
-            Circle()
-                .fill((isActive ? Color.yellow : Color.indigo).opacity(colorScheme == .dark ? 0.24 : 0.16))
-                .frame(width: 480, height: 480)
-                .blur(radius: 110)
-                .offset(x: 240, y: 260)
-
-            LinearGradient(
-                colors: [.clear, Color.purple.opacity(0.06), .clear],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            .contentShape(shape)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        setValue(at: gesture.location.y, height: geometry.size.height)
+                    }
             )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(valueText)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment:
+                    value = min(value + step, range.upperBound)
+                case .decrement:
+                    value = max(value - step, range.lowerBound)
+                @unknown default:
+                    break
+                }
+            }
         }
-        .animation(.smooth(duration: 0.7), value: isActive)
+    }
+
+    private var normalizedValue: Double {
+        guard range.upperBound > range.lowerBound else { return 0 }
+        return min(max((value - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    }
+
+    private func setValue(at yPosition: CGFloat, height: CGFloat) {
+        guard height > 0 else { return }
+        let progress = min(max(1 - Double(yPosition / height), 0), 1)
+        let rawValue = range.lowerBound + progress * (range.upperBound - range.lowerBound)
+        let steppedValue = (rawValue / step).rounded() * step
+        value = min(max(steppedValue, range.lowerBound), range.upperBound)
     }
 }
+
+private struct LiquidBackdrop: View {
+    var body: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            #if os(macOS)
+            .background(TransparentWindowSurface())
+            #endif
+    }
+}
+
+#if os(macOS)
+private struct TransparentWindowSurface: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { configure(view.window) }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        DispatchQueue.main.async { configure(view.window) }
+    }
+
+    private func configure(_ window: NSWindow?) {
+        window?.isOpaque = false
+        window?.backgroundColor = .clear
+        window?.titlebarAppearsTransparent = true
+    }
+}
+#endif
 
 private enum HomeGlassKind {
     case regular
