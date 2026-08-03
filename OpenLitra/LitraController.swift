@@ -57,6 +57,9 @@ final class LitraController: ObservableObject {
     }
 
     func setBrightness(_ lumens: UInt16) {
+        if lightState?.isPoweredOn == false {
+            probe?.setPower(true)
+        }
         probe?.setBrightness(lumens)
     }
 
