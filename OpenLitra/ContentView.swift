@@ -109,6 +109,7 @@ struct ContentView: View {
                     range: Double(state.brightnessRange.lowerBound)...Double(state.brightnessRange.upperBound),
                     step: Double(max(state.brightnessStep, 1))
                 )
+                .frame(width: 118)
 
                 HomeTubeSlider(
                     title: "Colour Temperature",
@@ -122,8 +123,10 @@ struct ContentView: View {
                     range: Double(state.colorTemperatureRange.lowerBound)...Double(state.colorTemperatureRange.upperBound),
                     step: Double(max(state.colorTemperatureStep, 1))
                 )
+                .frame(width: 118)
             }
-            .frame(height: 270)
+            .frame(height: 286)
+            .frame(maxWidth: .infinity)
         }
         .padding(26)
         .frame(maxWidth: .infinity)
@@ -204,7 +207,7 @@ private struct HomeTubeSlider: View {
             ZStack {
                 shape
                     .fill(.clear)
-                    .homeGlass(kind: .clear, cornerRadius: 34)
+                    .homeGlass(kind: .clear, isInteractive: true, cornerRadius: 34)
 
                 if style == .brightness {
                     VStack(spacing: 0) {
@@ -236,10 +239,11 @@ private struct HomeTubeSlider: View {
 
                 VStack(spacing: 5) {
                     Text(title)
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                    Text(valueText)
                         .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    Text(valueText)
+                        .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
 
@@ -328,14 +332,21 @@ private extension View {
     func homeGlass(
         kind: HomeGlassKind = .regular,
         tint: Color? = nil,
+        isInteractive: Bool = false,
         cornerRadius: CGFloat
     ) -> some View {
         if #available(iOS 26.0, macOS 26.0, *) {
             switch kind {
             case .regular:
-                glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius))
+                glassEffect(
+                    .regular.tint(tint).interactive(isInteractive),
+                    in: .rect(cornerRadius: cornerRadius)
+                )
             case .clear:
-                glassEffect(.clear.tint(tint), in: .rect(cornerRadius: cornerRadius))
+                glassEffect(
+                    .clear.tint(tint).interactive(isInteractive),
+                    in: .rect(cornerRadius: cornerRadius)
+                )
             }
         } else {
             background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
