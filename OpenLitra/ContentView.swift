@@ -96,36 +96,19 @@ struct ContentView: View {
 
             Divider()
 
-            HStack(spacing: 18) {
-                HomeTubeSlider(
-                    title: "Brightness",
-                    systemImage: "sun.max.fill",
-                    style: .brightness,
-                    valueText: { "\(Int($0.rounded())) lm" },
-                    value: Binding(
-                        get: { state.isPoweredOn ? Double(state.brightness) : 0 },
-                        set: { controller.setBrightness(UInt16($0.rounded())) }
-                    ),
-                    range: (state.isPoweredOn ? Double(state.brightnessRange.lowerBound) : 0)...Double(state.brightnessRange.upperBound),
-                    step: Double(max(state.brightnessStep, 1))
-                )
-                .frame(width: 118)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 34) {
+                    brightnessControl(for: state)
+                    temperatureControl(for: state)
+                        .frame(width: 300)
+                }
 
-                HomeTubeSlider(
-                    title: "Colour Temperature",
-                    systemImage: "thermometer.medium",
-                    style: .temperature,
-                    valueText: { "\(Int($0.rounded())) K" },
-                    value: Binding(
-                        get: { Double(state.colorTemperature) },
-                        set: { controller.setColorTemperature(UInt16($0.rounded())) }
-                    ),
-                    range: Double(state.colorTemperatureRange.lowerBound)...Double(state.colorTemperatureRange.upperBound),
-                    step: Double(max(state.colorTemperatureStep, 1))
-                )
-                .frame(width: 118)
+                VStack(spacing: 28) {
+                    brightnessControl(for: state)
+                    temperatureControl(for: state)
+                        .frame(maxWidth: 340)
+                }
             }
-            .frame(height: 286)
             .frame(maxWidth: .infinity)
         }
         .padding(26)
@@ -133,6 +116,30 @@ struct ContentView: View {
         .homeGlass(cornerRadius: 32)
         .disabled(!controller.isConnected)
         .animation(.smooth(duration: 0.3), value: state.isPoweredOn)
+    }
+
+    private func brightnessControl(for state: LitraState) -> some View {
+        HomeBrightnessSlider(
+            valueText: { "\(Int($0.rounded())) lm" },
+            value: Binding(
+                get: { state.isPoweredOn ? Double(state.brightness) : 0 },
+                set: { controller.setBrightness(UInt16($0.rounded())) }
+            ),
+            range: (state.isPoweredOn ? Double(state.brightnessRange.lowerBound) : 0)...Double(state.brightnessRange.upperBound),
+            step: Double(max(state.brightnessStep, 1))
+        )
+        .frame(width: 118, height: 286)
+    }
+
+    private func temperatureControl(for state: LitraState) -> some View {
+        HomeTemperatureSlider(
+            value: Binding(
+                get: { Double(state.colorTemperature) },
+                set: { controller.setColorTemperature(UInt16($0.rounded())) }
+            ),
+            range: Double(state.colorTemperatureRange.lowerBound)...Double(state.colorTemperatureRange.upperBound),
+            step: Double(max(state.colorTemperatureStep, 1))
+        )
     }
 
     private var connectionCard: some View {
@@ -185,15 +192,7 @@ struct ContentView: View {
     }
 }
 
-private enum TubeSliderStyle {
-    case brightness
-    case temperature
-}
-
-private struct HomeTubeSlider: View {
-    let title: String
-    let systemImage: String
-    let style: TubeSliderStyle
+private struct HomeBrightnessSlider: View {
     let valueText: (Double) -> String
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -211,36 +210,16 @@ private struct HomeTubeSlider: View {
                     .fill(.clear)
                     .homeGlass(kind: .clear, isInteractive: true, cornerRadius: 34)
 
-                if style == .brightness {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        Rectangle()
-                            .fill(Color.yellow.gradient)
-                            .frame(height: geometry.size.height * progress)
-                    }
-                    .clipShape(shape)
-                } else {
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color(red: 0.55, green: 0.72, blue: 1.0), location: 0),
-                            .init(color: Color(red: 0.91, green: 0.94, blue: 1.0), location: 0.46),
-                            .init(color: Color(red: 1.0, green: 0.77, blue: 0.48), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .clipShape(shape)
-
-                    Capsule()
-                        .fill(.white.opacity(0.92))
-                        .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
-                        .frame(height: 7)
-                        .padding(.horizontal, 12)
-                        .offset(y: (0.5 - progress) * max(geometry.size.height - 28, 0))
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    Rectangle()
+                        .fill(Color.yellow.gradient)
+                        .frame(height: geometry.size.height * progress)
                 }
+                .clipShape(shape)
 
                 VStack(spacing: 5) {
-                    Text(title)
+                    Text("Brightness")
                         .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -250,10 +229,10 @@ private struct HomeTubeSlider: View {
 
                     Spacer(minLength: 8)
 
-                    Image(systemName: systemImage)
+                    Image(systemName: "sun.max.fill")
                         .font(.title2.weight(.semibold))
                 }
-                .foregroundStyle(style == .brightness && progress > 0.72 ? .black.opacity(0.78) : .primary)
+                .foregroundStyle(progress > 0.72 ? .black.opacity(0.78) : .primary)
                 .padding(.vertical, 20)
             }
             .contentShape(shape)
@@ -267,7 +246,7 @@ private struct HomeTubeSlider: View {
                     }
             )
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(title)
+            .accessibilityLabel("Brightness")
             .accessibilityValue(valueText(displayValue))
             .animation(.smooth(duration: 0.4), value: value)
             .accessibilityAdjustableAction { direction in
@@ -313,6 +292,138 @@ private struct HomeTubeSlider: View {
 
     private func finishDrag(at yPosition: CGFloat, height: CGFloat) {
         guard let rawValue = continuousValue(at: yPosition, height: height) else {
+            dragValue = nil
+            return
+        }
+
+        let finalValue = steppedValue(rawValue)
+        value = finalValue
+        dragValue = finalValue
+
+        DispatchQueue.main.async {
+            dragValue = nil
+        }
+    }
+}
+
+private struct HomeTemperatureSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    @State private var dragValue: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Colour Temperature", systemImage: "thermometer.medium")
+                    .font(.subheadline.weight(.semibold))
+
+                Spacer(minLength: 12)
+
+                Text("\(Int(displayValue.rounded())) K")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+            }
+
+            GeometryReader { geometry in
+                let knobSize: CGFloat = 38
+                let shape = Capsule()
+
+                ZStack(alignment: .leading) {
+                    shape
+                        .fill(temperatureGradient)
+                        .homeGlass(kind: .clear, isInteractive: true, cornerRadius: geometry.size.height / 2)
+
+                    Circle()
+                        .fill(.white.opacity(0.94))
+                        .overlay {
+                            Circle().stroke(.white.opacity(0.75), lineWidth: 1)
+                        }
+                        .shadow(color: .black.opacity(0.24), radius: 6, y: 2)
+                        .frame(width: knobSize, height: knobSize)
+                        .offset(x: normalizedValue * max(geometry.size.width - knobSize, 0))
+                        .padding(.vertical, max((geometry.size.height - knobSize) / 2, 0))
+                }
+                .contentShape(shape)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { gesture in
+                            updateDrag(at: gesture.location.x, width: geometry.size.width)
+                        }
+                        .onEnded { gesture in
+                            finishDrag(at: gesture.location.x, width: geometry.size.width)
+                        }
+                )
+            }
+            .frame(height: 54)
+
+            HStack {
+                Label("Warm", systemImage: "sunset.fill")
+                Spacer()
+                Label("Cool", systemImage: "snowflake")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Colour Temperature")
+        .accessibilityValue("\(Int(displayValue.rounded())) kelvin")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                value = min(value + step, range.upperBound)
+            case .decrement:
+                value = max(value - step, range.lowerBound)
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private var temperatureGradient: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: Color(red: 1.0, green: 0.64, blue: 0.25), location: 0),
+                .init(color: Color(red: 1.0, green: 0.91, blue: 0.72), location: 0.36),
+                .init(color: Color(red: 0.94, green: 0.95, blue: 1.0), location: 0.58),
+                .init(color: Color(red: 0.43, green: 0.67, blue: 1.0), location: 1)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private var displayValue: Double {
+        dragValue ?? value
+    }
+
+    private var normalizedValue: Double {
+        guard range.upperBound > range.lowerBound else { return 0 }
+        return min(max((displayValue - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    }
+
+    private func continuousValue(at xPosition: CGFloat, width: CGFloat) -> Double? {
+        guard width > 0 else { return nil }
+        let progress = min(max(Double(xPosition / width), 0), 1)
+        return range.lowerBound + progress * (range.upperBound - range.lowerBound)
+    }
+
+    private func steppedValue(_ rawValue: Double) -> Double {
+        let stepsFromMinimum = ((rawValue - range.lowerBound) / step).rounded()
+        let result = range.lowerBound + stepsFromMinimum * step
+        return min(max(result, range.lowerBound), range.upperBound)
+    }
+
+    private func updateDrag(at xPosition: CGFloat, width: CGFloat) {
+        guard let rawValue = continuousValue(at: xPosition, width: width) else { return }
+        withAnimation(.interactiveSpring(response: 0.08, dampingFraction: 1)) {
+            dragValue = rawValue
+        }
+    }
+
+    private func finishDrag(at xPosition: CGFloat, width: CGFloat) {
+        guard let rawValue = continuousValue(at: xPosition, width: width) else {
             dragValue = nil
             return
         }
