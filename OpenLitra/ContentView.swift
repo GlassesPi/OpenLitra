@@ -103,10 +103,10 @@ struct ContentView: View {
                     style: .brightness,
                     valueText: { "\(Int($0.rounded())) lm" },
                     value: Binding(
-                        get: { Double(state.brightness) },
+                        get: { state.isPoweredOn ? Double(state.brightness) : 0 },
                         set: { controller.setBrightness(UInt16($0.rounded())) }
                     ),
-                    range: Double(state.brightnessRange.lowerBound)...Double(state.brightnessRange.upperBound),
+                    range: (state.isPoweredOn ? Double(state.brightnessRange.lowerBound) : 0)...Double(state.brightnessRange.upperBound),
                     step: Double(max(state.brightnessStep, 1))
                 )
                 .frame(width: 118)
@@ -269,6 +269,7 @@ private struct HomeTubeSlider: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityValue(valueText(displayValue))
+            .animation(.smooth(duration: 0.4), value: value)
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment:
