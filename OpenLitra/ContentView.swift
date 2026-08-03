@@ -200,9 +200,6 @@ private struct HomeTubeSlider: View {
     let step: Double
 
     @State private var dragValue: Double?
-    @State private var lastCommandTime = Date.distantPast
-
-    private let commandInterval: TimeInterval = 1.0 / 20.0
 
     var body: some View {
         GeometryReader { geometry in
@@ -250,7 +247,6 @@ private struct HomeTubeSlider: View {
                     Text(valueText(displayValue))
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
-                        .contentTransition(.numericText())
 
                     Spacer(minLength: 8)
 
@@ -309,12 +305,9 @@ private struct HomeTubeSlider: View {
 
     private func updateDrag(at yPosition: CGFloat, height: CGFloat) {
         guard let rawValue = continuousValue(at: yPosition, height: height) else { return }
-        dragValue = rawValue
-
-        let now = Date()
-        guard now.timeIntervalSince(lastCommandTime) >= commandInterval else { return }
-        lastCommandTime = now
-        value = steppedValue(rawValue)
+        withAnimation(.interactiveSpring(response: 0.08, dampingFraction: 1)) {
+            dragValue = rawValue
+        }
     }
 
     private func finishDrag(at yPosition: CGFloat, height: CGFloat) {
@@ -326,7 +319,6 @@ private struct HomeTubeSlider: View {
         let finalValue = steppedValue(rawValue)
         value = finalValue
         dragValue = finalValue
-        lastCommandTime = .distantPast
 
         DispatchQueue.main.async {
             dragValue = nil
