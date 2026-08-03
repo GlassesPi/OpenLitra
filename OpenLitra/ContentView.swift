@@ -467,6 +467,15 @@ private struct TransparentWindowSurface: NSViewRepresentable {
         var maximumSize = window.contentMaxSize
         maximumSize.width = 500
         window.contentMaxSize = maximumSize
+
+        if abs(window.contentLayoutRect.width - 500) > 0.5 {
+            var contentSize = window.contentLayoutRect.size
+            contentSize.width = 500
+            window.setContentSize(contentSize)
+        }
+
+        window.styleMask.remove(.resizable)
+        window.standardWindowButton(.zoomButton)?.isEnabled = false
     }
 }
 #endif
