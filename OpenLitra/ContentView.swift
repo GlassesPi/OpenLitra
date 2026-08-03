@@ -42,7 +42,8 @@ struct ContentView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 500, minHeight: 620)
+        .frame(width: 500)
+        .frame(minHeight: 620)
         #endif
         .task {
             controller.startProbe()
@@ -96,18 +97,10 @@ struct ContentView: View {
 
             Divider()
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 34) {
-                    brightnessControl(for: state)
-                    temperatureControl(for: state)
-                        .frame(width: 300)
-                }
-
-                VStack(spacing: 28) {
-                    brightnessControl(for: state)
-                    temperatureControl(for: state)
-                        .frame(maxWidth: 340)
-                }
+            VStack(spacing: 28) {
+                brightnessControl(for: state)
+                temperatureControl(for: state)
+                    .frame(maxWidth: 340)
             }
             .frame(maxWidth: .infinity)
         }
@@ -461,9 +454,19 @@ private struct TransparentWindowSurface: NSViewRepresentable {
     }
 
     private func configure(_ window: NSWindow?) {
-        window?.isOpaque = false
-        window?.backgroundColor = .clear
-        window?.titlebarAppearsTransparent = true
+        guard let window else { return }
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.titlebarAppearsTransparent = true
+
+        var minimumSize = window.contentMinSize
+        minimumSize.width = 500
+        minimumSize.height = max(minimumSize.height, 620)
+        window.contentMinSize = minimumSize
+
+        var maximumSize = window.contentMaxSize
+        maximumSize.width = 500
+        window.contentMaxSize = maximumSize
     }
 }
 #endif
