@@ -121,7 +121,7 @@ struct ContentView: View {
             range: (state.isPoweredOn ? Double(state.brightnessRange.lowerBound) : 0)...Double(state.brightnessRange.upperBound),
             step: Double(max(state.brightnessStep, 1))
         )
-        .frame(width: 118, height: 286)
+        .frame(maxWidth: 340)
     }
 
     private func temperatureControl(for state: LitraState) -> some View {
@@ -194,64 +194,71 @@ private struct HomeBrightnessSlider: View {
     @State private var dragValue: Double?
 
     var body: some View {
-        GeometryReader { geometry in
-            let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
-            let progress = normalizedValue
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Brightness", systemImage: "sun.max.fill")
+                    .font(.subheadline.weight(.semibold))
 
-            ZStack {
-                shape
-                    .fill(.clear)
-                    .homeGlass(kind: .clear, isInteractive: true, cornerRadius: 34)
+                Spacer(minLength: 12)
 
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    Rectangle()
-                        .fill(Color.yellow.gradient)
-                        .frame(height: geometry.size.height * progress)
-                }
-                .clipShape(shape)
-
-                VStack(spacing: 5) {
-                    Text("Brightness")
-                        .font(.subheadline.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                    Text(valueText(displayValue))
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
-
-                    Spacer(minLength: 8)
-
-                    Image(systemName: "sun.max.fill")
-                        .font(.title2.weight(.semibold))
-                }
-                .foregroundStyle(progress > 0.72 ? .black.opacity(0.78) : .primary)
-                .padding(.vertical, 20)
+                Text(valueText(displayValue))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
             }
-            .contentShape(shape)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { gesture in
-                        updateDrag(at: gesture.location.y, height: geometry.size.height)
+
+            GeometryReader { geometry in
+                let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
+                let progress = normalizedValue
+
+                ZStack {
+                    shape
+                        .fill(.clear)
+                        .homeGlass(kind: .clear, isInteractive: true, cornerRadius: 34)
+
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        Rectangle()
+                            .fill(Color.yellow.gradient)
+                            .frame(height: geometry.size.height * progress)
                     }
-                    .onEnded { gesture in
-                        finishDrag(at: gesture.location.y, height: geometry.size.height)
+                    .clipShape(shape)
+
+                    VStack {
+                        Spacer(minLength: 8)
+
+                        Image(systemName: "sun.max.fill")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(progress > 0.72 ? .black.opacity(0.78) : .primary)
                     }
-            )
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Brightness")
-            .accessibilityValue(valueText(displayValue))
-            .animation(.smooth(duration: 0.4), value: value)
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment:
-                    value = min(value + step, range.upperBound)
-                case .decrement:
-                    value = max(value - step, range.lowerBound)
-                @unknown default:
-                    break
+                    .padding(.vertical, 20)
                 }
+                .contentShape(shape)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { gesture in
+                            updateDrag(at: gesture.location.y, height: geometry.size.height)
+                        }
+                        .onEnded { gesture in
+                            finishDrag(at: gesture.location.y, height: geometry.size.height)
+                        }
+                )
+                .animation(.smooth(duration: 0.4), value: value)
             }
+            .frame(width: 118, height: 286)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Brightness")
+        .accessibilityValue(valueText(displayValue))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                value = min(value + step, range.upperBound)
+            case .decrement:
+                value = max(value - step, range.lowerBound)
+            @unknown default:
+                break
+                }
         }
     }
 
