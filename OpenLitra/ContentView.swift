@@ -6,25 +6,23 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AmbientLightBackdrop(isConnected: controller.isConnected)
+                HomeBackdrop(isActive: controller.lightState?.isPoweredOn == true)
                     .ignoresSafeArea()
 
                 ScrollView {
-                    LiquidGlassGroup(spacing: 24) {
-                        VStack(spacing: 24) {
-                            hero
-
+                    GlassGroup(spacing: 20) {
+                        VStack(spacing: 20) {
                             if let state = controller.lightState {
-                                controls(for: state)
+                                accessoryCard(for: state)
                             } else {
-                                connectionPrompt
+                                connectionCard
                             }
 
-                            diagnostics
+                            technicalDetails
                         }
-                        .frame(maxWidth: 680)
+                        .frame(maxWidth: 700)
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 28)
+                        .padding(.vertical, 24)
                         .frame(maxWidth: .infinity)
                     }
                 }
@@ -33,99 +31,52 @@ struct ContentView: View {
             .navigationTitle("OpenLitra")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    LiquidToolbarButton(
-                        title: controller.isProbing ? "Probing" : "Reconnect",
-                        systemImage: controller.isProbing ? "antenna.radiowaves.left.and.right" : "arrow.clockwise",
-                        isDisabled: controller.isProbing,
+                    GlassToolbarButton(
+                        isLoading: controller.isProbing,
                         action: controller.startProbe
                     )
                 }
             }
         }
         #if os(macOS)
-        .frame(minWidth: 520, minHeight: 680)
+        .frame(minWidth: 500, minHeight: 620)
         #endif
         .task {
             controller.startProbe()
         }
     }
 
-    private var hero: some View {
-        VStack(spacing: 18) {
-            ZStack {
-                Circle()
-                    .fill(controller.isConnected ? Color.yellow.opacity(0.18) : Color.secondary.opacity(0.08))
-                    .frame(width: 118, height: 118)
-                    .blur(radius: controller.isConnected ? 12 : 4)
-
-                Image(systemName: controller.isConnected ? "lightbulb.led.fill" : "lightbulb.led")
-                    .font(.system(size: 56, weight: .medium))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(controller.isConnected ? .yellow : .secondary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .frame(width: 132, height: 132)
-            .liquidGlass(.regular, tint: controller.isConnected ? .yellow.opacity(0.14) : nil, shape: .circle)
-
-            VStack(spacing: 7) {
-                Text("Litra Beam LX")
-                    .font(.largeTitle.weight(.semibold))
-                    .tracking(-0.8)
-
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(controller.isConnected ? .green : .secondary)
-                        .frame(width: 8, height: 8)
-                    Text(controller.status)
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            }
-        }
-        .padding(.vertical, 8)
-        .animation(.smooth(duration: 0.35), value: controller.isConnected)
-    }
-
-    private var connectionPrompt: some View {
-        VStack(spacing: 18) {
-            Label("Connect your light", systemImage: "wave.3.right")
-                .font(.title3.weight(.semibold))
-
-            Text("OpenLitra will find a paired Litra Beam LX and inspect its HID++ controls.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            LiquidActionButton(
-                title: controller.isProbing ? "Looking for light…" : "Connect",
-                systemImage: "antenna.radiowaves.left.and.right",
-                isDisabled: controller.isProbing,
-                action: controller.startProbe
-            )
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity)
-        .liquidGlass(.regular, shape: .roundedRectangle(30))
-    }
-
     @ViewBuilder
-    private func controls(for state: LitraState) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(systemName: state.isPoweredOn ? "sun.max.fill" : "sun.max")
-                    .font(.title2)
-                    .foregroundStyle(state.isPoweredOn ? .yellow : .secondary)
-                    .frame(width: 38, height: 38)
+    private func accessoryCard(for state: LitraState) -> some View {
+        VStack(spacing: 24) {
+            HStack(spacing: 16) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .fill(state.isPoweredOn ? Color.yellow : Color.secondary.opacity(0.16))
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("White Light")
-                        .font(.headline)
-                    Text(state.isPoweredOn ? "On" : "Off")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Image(systemName: state.isPoweredOn ? "lightbulb.led.fill" : "lightbulb.led")
+                        .font(.system(size: 30, weight: .medium))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(state.isPoweredOn ? .white : .secondary)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .frame(width: 64, height: 64)
+                .shadow(color: state.isPoweredOn ? .yellow.opacity(0.28) : .clear, radius: 16, y: 6)
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Litra Beam LX")
+                        .font(.title3.weight(.semibold))
+
+                    Label(
+                        controller.isConnected ? "Connected" : "Not Connected",
+                        systemImage: controller.isConnected ? "checkmark.circle.fill" : "exclamationmark.circle"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(controller.isConnected ? .green : .secondary)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 Toggle(
                     "White light",
@@ -135,16 +86,19 @@ struct ContentView: View {
                     )
                 )
                 .labelsHidden()
+                .toggleStyle(.switch)
                 .tint(.yellow)
+                .controlSize(.large)
             }
-            .padding(.bottom, 24)
 
             Divider()
 
-            LightSlider(
+            NativeControlSlider(
                 title: "Brightness",
-                valueLabel: "\(state.brightness) lm",
-                systemImage: "sun.max",
+                valueText: "\(state.brightness) lm",
+                systemImage: "sun.max.fill",
+                minimumImage: "sun.min",
+                maximumImage: "sun.max.fill",
                 tint: .yellow,
                 value: Binding(
                     get: { Double(state.brightness) },
@@ -153,14 +107,15 @@ struct ContentView: View {
                 range: Double(state.brightnessRange.lowerBound)...Double(state.brightnessRange.upperBound),
                 step: Double(max(state.brightnessStep, 1))
             )
-            .padding(.vertical, 24)
 
             Divider()
 
-            LightSlider(
+            NativeControlSlider(
                 title: "Colour Temperature",
-                valueLabel: "\(state.colorTemperature) K",
+                valueText: "\(state.colorTemperature) K",
                 systemImage: "thermometer.medium",
+                minimumImage: "sunset.fill",
+                maximumImage: "snowflake",
                 tint: temperatureTint(for: state.colorTemperature),
                 value: Binding(
                     get: { Double(state.colorTemperature) },
@@ -169,39 +124,61 @@ struct ContentView: View {
                 range: Double(state.colorTemperatureRange.lowerBound)...Double(state.colorTemperatureRange.upperBound),
                 step: Double(max(state.colorTemperatureStep, 1))
             )
-            .padding(.top, 24)
         }
-        .padding(28)
+        .padding(26)
         .frame(maxWidth: .infinity)
-        .liquidGlass(.regular, tint: state.isPoweredOn ? .yellow.opacity(0.06) : nil, shape: .roundedRectangle(30))
+        .homeGlass(tint: state.isPoweredOn ? .yellow.opacity(0.08) : nil, cornerRadius: 32)
         .disabled(!controller.isConnected)
-        .animation(.smooth(duration: 0.25), value: state.isPoweredOn)
+        .animation(.smooth(duration: 0.3), value: state.isPoweredOn)
     }
 
-    private var diagnostics: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 9) {
-                ForEach(controller.log.indices, id: \.self) { index in
-                    Text(controller.log[index])
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+    private var connectionCard: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "lightbulb.slash")
+                .font(.system(size: 34, weight: .medium))
+                .foregroundStyle(.secondary)
 
+            VStack(spacing: 6) {
+                Text("Light Not Connected")
+                    .font(.title3.weight(.semibold))
+                Text("Make sure the Litra Beam LX is paired and available.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            GlassConnectButton(
+                isLoading: controller.isProbing,
+                action: controller.startProbe
+            )
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity)
+        .homeGlass(cornerRadius: 32)
+    }
+
+    private var technicalDetails: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 8) {
                 if controller.log.isEmpty {
                     Text("No connection details yet.")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(controller.log.indices, id: \.self) { index in
+                        Text(controller.log[index])
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
-            .padding(.top, 16)
+            .padding(.top, 14)
         } label: {
             Label("Connection Details", systemImage: "waveform.path.ecg")
                 .font(.subheadline.weight(.medium))
         }
-        .padding(20)
-        .liquidGlass(.clear, shape: .roundedRectangle(24))
+        .padding(18)
+        .homeGlass(kind: .clear, cornerRadius: 22)
     }
 
     private func temperatureTint(for kelvin: UInt16) -> Color {
@@ -212,107 +189,101 @@ struct ContentView: View {
     }
 }
 
-private struct LightSlider: View {
+private struct NativeControlSlider: View {
     let title: String
-    let valueLabel: String
+    let valueText: String
     let systemImage: String
+    let minimumImage: String
+    let maximumImage: String
     let tint: Color
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
 
     var body: some View {
-        VStack(spacing: 15) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(tint)
-                    .frame(width: 22)
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                Spacer()
-                Text(valueLabel)
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+        VStack(alignment: .leading, spacing: 14) {
+            LabeledContent {
+                Text(valueText)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
+            } label: {
+                Label(title, systemImage: systemImage)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
             }
 
-            Slider(value: $value, in: range, step: step)
-                .tint(tint)
+            Slider(
+                value: $value,
+                in: range,
+                step: step,
+                minimumValueLabel: Image(systemName: minimumImage),
+                maximumValueLabel: Image(systemName: maximumImage)
+            ) {
+                Text(title)
+            }
+            .tint(tint)
+            .controlSize(.large)
         }
     }
 }
 
-private struct AmbientLightBackdrop: View {
-    let isConnected: Bool
+private struct HomeBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let isActive: Bool
 
     var body: some View {
         ZStack {
-            Color.primary.opacity(0.025)
+            colorScheme == .dark ? Color.black : Color.white
 
             Circle()
-                .fill(Color.cyan.opacity(0.15))
-                .frame(width: 460, height: 460)
-                .blur(radius: 90)
-                .offset(x: -190, y: -250)
+                .fill(Color.cyan.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                .frame(width: 500, height: 500)
+                .blur(radius: 105)
+                .offset(x: -230, y: -270)
 
             Circle()
-                .fill((isConnected ? Color.yellow : Color.indigo).opacity(0.16))
-                .frame(width: 420, height: 420)
-                .blur(radius: 100)
-                .offset(x: 210, y: 230)
+                .fill((isActive ? Color.yellow : Color.indigo).opacity(colorScheme == .dark ? 0.24 : 0.16))
+                .frame(width: 480, height: 480)
+                .blur(radius: 110)
+                .offset(x: 240, y: 260)
 
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [.white.opacity(0), .white.opacity(0.10), .white.opacity(0)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-                .frame(width: 620, height: 90)
-                .rotationEffect(.degrees(-28))
-                .blur(radius: 18)
+            LinearGradient(
+                colors: [.clear, Color.purple.opacity(0.06), .clear],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
         }
-        .animation(.smooth(duration: 0.8), value: isConnected)
+        .animation(.smooth(duration: 0.7), value: isActive)
     }
 }
 
-private enum LiquidGlassShape {
-    case circle
-    case roundedRectangle(CGFloat)
-}
-
-private enum LiquidGlassKind {
+private enum HomeGlassKind {
     case regular
     case clear
 }
 
 private extension View {
     @ViewBuilder
-    func liquidGlass(_ kind: LiquidGlassKind, tint: Color? = nil, shape: LiquidGlassShape) -> some View {
+    func homeGlass(
+        kind: HomeGlassKind = .regular,
+        tint: Color? = nil,
+        cornerRadius: CGFloat
+    ) -> some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            switch (kind, shape) {
-            case (.regular, .circle):
-                glassEffect(.regular.tint(tint), in: Circle())
-            case (.clear, .circle):
-                glassEffect(.clear.tint(tint), in: Circle())
-            case (.regular, .roundedRectangle(let radius)):
-                glassEffect(.regular.tint(tint), in: .rect(cornerRadius: radius))
-            case (.clear, .roundedRectangle(let radius)):
-                glassEffect(.clear.tint(tint), in: .rect(cornerRadius: radius))
+            switch kind {
+            case .regular:
+                glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius))
+            case .clear:
+                glassEffect(.clear.tint(tint), in: .rect(cornerRadius: cornerRadius))
             }
         } else {
-            switch shape {
-            case .circle:
-                background(.regularMaterial, in: Circle())
-            case .roundedRectangle(let radius):
-                background(.regularMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            }
+            background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         }
     }
 }
 
-private struct LiquidGlassGroup<Content: View>: View {
+private struct GlassGroup<Content: View>: View {
     let spacing: CGFloat
     @ViewBuilder let content: Content
 
@@ -327,50 +298,53 @@ private struct LiquidGlassGroup<Content: View>: View {
     }
 }
 
-private struct LiquidActionButton: View {
-    let title: String
-    let systemImage: String
-    let isDisabled: Bool
+private struct GlassToolbarButton: View {
+    let isLoading: Bool
     let action: () -> Void
 
     var body: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            Button(action: action) {
-                Label(title, systemImage: systemImage)
-                    .frame(minWidth: 160)
-            }
-            .buttonStyle(.glassProminent)
-            .disabled(isDisabled)
+            button
+                .buttonStyle(.glass)
         } else {
-            Button(action: action) {
-                Label(title, systemImage: systemImage)
-                    .frame(minWidth: 160)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(isDisabled)
+            button
         }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Label(
+                isLoading ? "Connecting" : "Reconnect",
+                systemImage: isLoading ? "antenna.radiowaves.left.and.right" : "arrow.clockwise"
+            )
+        }
+        .disabled(isLoading)
     }
 }
 
-private struct LiquidToolbarButton: View {
-    let title: String
-    let systemImage: String
-    let isDisabled: Bool
+private struct GlassConnectButton: View {
+    let isLoading: Bool
     let action: () -> Void
 
     var body: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            Button(action: action) {
-                Label(title, systemImage: systemImage)
-            }
-            .buttonStyle(.glass)
-            .disabled(isDisabled)
+            button
+                .buttonStyle(.glassProminent)
         } else {
-            Button(action: action) {
-                Label(title, systemImage: systemImage)
-            }
-            .disabled(isDisabled)
+            button
+                .buttonStyle(.borderedProminent)
         }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Label(
+                isLoading ? "Connecting…" : "Connect",
+                systemImage: "antenna.radiowaves.left.and.right"
+            )
+            .frame(minWidth: 150)
+        }
+        .disabled(isLoading)
     }
 }
 
